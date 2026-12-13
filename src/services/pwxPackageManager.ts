@@ -3,6 +3,59 @@ import { saveAs } from 'file-saver';
 import { Book, Chapter, TestData, api } from './api';
 import { pwxStorage } from './pwxStorage';
 
+interface PwxNativeBridge {
+  beginFileSave(fileName: string, mimeType: string): string;
+  appendFileChunk(token: string, base64Chunk: string): void;
+  finishFileSave(token: string): boolean;
+  abortFileSave(token: string): void;
+}
+
+declare global {
+  interface Window {
+    PwxNativeBridge?: PwxNativeBridge;
+  }
+}
+
+async function savePwxBlob(blob: Blob, fileName: string): Promise<void> {
+  const bridge = window.PwxNativeBridge;
+  if (
+    !bridge ||
+    typeof bridge.beginFileSave !== 'function' ||
+    typeof bridge.appendFileChunk !== 'function' ||
+    typeof bridge.finishFileSave !== 'function' ||
+    typeof bridge.abortFileSave !== 'function'
+  ) {
+    saveAs(blob, fileName);
+    return;
+  }
+
+  const token = bridge.beginFileSave(fileName, 'application/octet-stream');
+  if (!token) throw new Error('Could not create the download file.');
+
+  try {
+    const buffer = await blob.arrayBuffer();
+    const chunkSize = 256 * 1024;
+
+    for (let offset = 0; offset < buffer.byteLength; offset += chunkSize) {
+      const bytes = new Uint8Array(buffer, offset, Math.min(chunkSize, buffer.byteLength - offset));
+      let binary = '';
+
+      for (let index = 0; index < bytes.length; index += 0x8000) {
+        binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
+      }
+
+      bridge.appendFileChunk(token, window.btoa(binary));
+    }
+
+    if (!bridge.finishFileSave(token)) {
+      throw new Error('The device could not finish saving the .pwx file.');
+    }
+  } catch (error) {
+    bridge.abortFileSave(token);
+    throw error;
+  }
+}
+
 export interface PwxManifest {
   format: 'PWX_BOOK_PACKAGE';
   version: string;
@@ -77,7 +130,7 @@ export const pwxPackageManager = {
       });
 
       const safeTitle = (book.title || `book_${book._id}`).replace(/[/\\?%*:|"<>]/g, '_');
-      saveAs(blob, `${safeTitle}.pwx`);
+      await savePwxBlob(blob, `${safeTitle}.pwx`);
       onProgress?.(100, 'Download complete!');
     } catch (err: any) {
       console.error('Failed to export .pwx package:', err);
