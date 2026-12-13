@@ -66,25 +66,7 @@ export const ChapterList: React.FC<ChapterListProps> = ({ chapters, bookId, book
     return exercises;
   };
 
-  const checkAdminAccess = () => {
-    const accessKey = localStorage.getItem('pwx_admin_access');
-    if (accessKey === 'granted') return true;
-
-    const password = window.prompt("Enter admin password to download book data:");
-    // Setting a default password "gourav@pwx"
-    if (password === 'gourav@pwx') {
-      localStorage.setItem('pwx_admin_access', 'granted');
-      return true;
-    }
-    
-    if (password !== null) {
-      alert("Incorrect password! Access denied.");
-    }
-    return false;
-  };
-
   const downloadBookData = async () => {
-    if (!checkAdminAccess()) return;
     
     try {
       setIsDownloading(true);
