@@ -33,7 +33,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class MainActivity extends Activity {
-    private static final String SITE_HOST = "pwxbooks.pages.dev";
+    private static final String SITE_HOST = "books.pwxstudy.site";
     private static final String START_URL = "https://" + SITE_HOST + "/index.html";
     private static final int FILE_CHOOSER_REQUEST = 4207;
 
